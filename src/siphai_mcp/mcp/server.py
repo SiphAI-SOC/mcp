@@ -14,6 +14,17 @@ from siphai_core.core.services.aggregator import AggregatorPoller, AggregatorSer
 from siphai_core.integrations.elasticsearch.service import ElasticsearchService
 
 from siphai_mcp.mcp.tools.health_check import register_health_check
+from siphai_mcp.mcp.tools.alerts import register_alerts
+from siphai_mcp.mcp.tools.logs import register_logs
+from siphai_mcp.mcp.tools.threat_intel import register_threat_intel
+from siphai_mcp.mcp.tools.iam import register_iam
+from siphai_mcp.mcp.tools.edr import register_edr
+from siphai_mcp.mcp.tools.network import register_network
+from siphai_mcp.mcp.tools.email import register_email
+from siphai_mcp.mcp.tools.cloud import register_cloud
+from siphai_mcp.mcp.tools.cmdb import register_cmdb
+from siphai_mcp.mcp.tools.detection import register_detection
+from siphai_mcp.mcp.tools.comms import register_comms
 
 
 try:
@@ -46,6 +57,17 @@ def create_server() -> MCPServer:
         log_level="INFO",
     )
     register_health_check(server)
+    register_alerts(server)
+    register_logs(server)
+    register_threat_intel(server)
+    register_iam(server)
+    register_edr(server)
+    register_network(server)
+    register_email(server)
+    register_cloud(server)
+    register_cmdb(server)
+    register_detection(server)
+    register_comms(server)
     return server
 
 
