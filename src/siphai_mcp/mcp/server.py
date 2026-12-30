@@ -23,7 +23,11 @@ from siphai_core.integrations.soc.providers import (
     ElasticDetectionProvider,
     ElasticIAMProvider,
     ElasticNetworkProvider,
+    UnconfiguredCloudProvider,
+    UnconfiguredCMDBProvider,
+    UnconfiguredEmailProvider,
 )
+from siphai_core.integrations.soc.reporting import ReportService
 from siphai_core.integrations.telegram.service import TelegramService
 from siphai_core.integrations.wazuh.service import WazuhEDRProvider
 
@@ -78,6 +82,10 @@ async def lifespan(server: MCPServer) -> AsyncIterator[dict[str, Any]]:
     iam = ElasticIAMProvider(siem_logs=siem_logs)
     network = ElasticNetworkProvider(siem_logs=siem_logs, es_service=es)
     detection = ElasticDetectionProvider(es_service=es)
+    email = UnconfiguredEmailProvider()
+    cloud = UnconfiguredCloudProvider()
+    cmdb = UnconfiguredCMDBProvider()
+    reporting = ReportService()
 
     poller.start()
     try:
@@ -97,6 +105,10 @@ async def lifespan(server: MCPServer) -> AsyncIterator[dict[str, Any]]:
             "iam": iam,
             "network": network,
             "detection": detection,
+            "email": email,
+            "cloud": cloud,
+            "cmdb": cmdb,
+            "reporting": reporting,
         }
     finally:
         poller.stop()

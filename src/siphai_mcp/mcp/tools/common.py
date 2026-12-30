@@ -15,7 +15,11 @@ from siphai_core.integrations.soc.providers import (
     ElasticDetectionProvider,
     ElasticIAMProvider,
     ElasticNetworkProvider,
+    UnconfiguredCloudProvider,
+    UnconfiguredCMDBProvider,
+    UnconfiguredEmailProvider,
 )
+from siphai_core.integrations.soc.reporting import ReportService
 from siphai_core.integrations.telegram.service import TelegramService
 from siphai_core.integrations.wazuh.service import WazuhEDRProvider
 
@@ -84,6 +88,34 @@ def get_network(context: Context) -> ElasticNetworkProvider:
 
 def get_detection(context: Context) -> ElasticDetectionProvider:
     return _lifespan(context)["detection"]  # type: ignore[no-any-return]
+
+
+def get_email(context: Context) -> UnconfiguredEmailProvider:
+    ctx = _lifespan(context)
+    if "email" in ctx:
+        return ctx["email"]  # type: ignore[no-any-return]
+    return UnconfiguredEmailProvider()
+
+
+def get_cloud(context: Context) -> UnconfiguredCloudProvider:
+    ctx = _lifespan(context)
+    if "cloud" in ctx:
+        return ctx["cloud"]  # type: ignore[no-any-return]
+    return UnconfiguredCloudProvider()
+
+
+def get_cmdb(context: Context) -> UnconfiguredCMDBProvider:
+    ctx = _lifespan(context)
+    if "cmdb" in ctx:
+        return ctx["cmdb"]  # type: ignore[no-any-return]
+    return UnconfiguredCMDBProvider()
+
+
+def get_reporting(context: Context) -> ReportService:
+    ctx = _lifespan(context)
+    if "reporting" in ctx:
+        return ctx["reporting"]  # type: ignore[no-any-return]
+    return ReportService()
 
 
 def get_default_author() -> str:
