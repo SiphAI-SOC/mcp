@@ -1,10 +1,83 @@
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 
+from siphai_mcp.mcp.handlers.errors import to_tool_error
 from siphai_mcp.mcp.server import create_server
 
 
+def _make_ctx(lifespan_context: dict[str, Any]) -> MagicMock:
+    ctx = MagicMock()
+    ctx.request_context.lifespan_context = lifespan_context
+    return ctx
+
+
+def _tool_fn(server: Any, name: str) -> Any:
+    return server._tool_manager._tools[name].fn
+
+
 @pytest.mark.asyncio
-async def test_create_server_registers_health_check() -> None:
+async def test_create_server_registers_expected_tools() -> None:
     server = create_server()
     tools = await server.list_tools()
-    assert "health_check" in [t.name for t in tools]
+    names = {t.name for t in tools}
+    for expected in (
+        "health_check",
+        "list_open_alerts",
+        "search_past_incidents",
+        "create_case",
+        "update_case",
+        "link_alerts_to_case",
+        "add_case_observable",
+        "close_alert",
+        "add_alert_tags",
+        "update_alert_status",
+        "list_cases",
+        "list_case_comments",
+        "list_alert_groups",
+        "get_alert_group",
+        "dismiss_alert_group",
+        "batch_enrich_iocs",
+        "notify_channel",
+        "query_siem_logs",
+        "aggregate_siem_logs",
+        "get_entity_timeline",
+        "search_authentication_logs",
+        "search_dns_logs",
+        "search_proxy_web_logs",
+        "search_firewall_logs",
+        "get_siem_rule_definition",
+        "test_detection_rule",
+    ):
+        assert expected in names, f"missing tool: {expected}"
+
+
+def test_to_tool_error_formats_exception() -> None:
+    err = to_tool_error(RuntimeError("boom"), "test_tool")
+    assert err["isError"] is True
+    assert err["content"] == [{"type": "text", "text": "boom"}]
+
+
+@pytest.mark.asyncio
+async def test_notify_channel_routes_to_slack_and_telegram() -> None:
+    server = create_server()
+    fn = _tool_fn(server, "notify_channel")
+
+    slack = MagicMock()
+    slack.send_message = AsyncMock(return_value={"source": "slack", "sent": True, "channel": "#soc"})
+    telegram = MagicMock()
+    telegram._send_message = AsyncMock(return_value=True)
+
+    res_slack = await fn(_make_ctx({"slack": slack, "telegram": telegram}), "#soc", "high", "alert")
+    assert res_slack == {"source": "slack", "sent": True, "channel": "#soc"}
+    slack.send_message.assert_awaited_once_with(channel="#soc", severity="high", summary="alert")
+    telegram._send_message.assert_not_awaited()
+
+    res_tg = await fn(_make_ctx({"slack": slack, "telegram": telegram}), "telegram", "critical", "fire")
+    assert res_tg == {"source": "telegram", "sent": True, "channel": "telegram", "severity": "critical"}
+    telegram._send_message.assert_awaited_once()
+
+    res_none = await fn(_make_ctx({"slack": None, "telegram": None}), "slack", "low", "info")
+    assert res_none["error"] == "integration_not_configured"
+    assert res_none["sent"] is False
