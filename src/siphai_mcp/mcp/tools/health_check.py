@@ -49,3 +49,16 @@ def register_health_check(server: MCPServer) -> None:
             return await _health_payload(es)
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "health_check")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def system_health(context: Context) -> dict[str, Any]:
+        """Return detailed system and Elasticsearch cluster health diagnostics.
+
+        Returns:
+            Dict with cluster status, shard/node diagnostics, and index health metadata.
+        """
+        es = get_es(context)
+        try:
+            return await es.get_system_health()
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "system_health")
