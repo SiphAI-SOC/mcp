@@ -50,6 +50,16 @@ async def test_create_server_registers_expected_tools() -> None:
         "search_firewall_logs",
         "get_siem_rule_definition",
         "test_detection_rule",
+        "enrich_alert",
+        "escalate_group_to_case",
+        "get_alert_statistics",
+        "get_ioc_history",
+        "get_host_events",
+        "get_user_activity",
+        "get_alert_event_chain",
+        "system_health",
+        "bulk_update_alert_status",
+        "suppress_alert",
     ):
         assert expected in names, f"missing tool: {expected}"
 

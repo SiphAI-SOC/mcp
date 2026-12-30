@@ -58,3 +58,15 @@ async def test_health_check_error_status_skips_info() -> None:
     assert res["number_of_nodes"] is None
     assert res["version"] is None
     es.client.info.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_system_health_delegates_to_es_service() -> None:
+    es = MagicMock()
+    es.get_system_health = AsyncMock(return_value={"cluster": "green", "indices": 10})
+
+    fn = create_server()._tool_manager._tools["system_health"].fn
+    res = await fn(_make_ctx(es))
+
+    assert res == {"cluster": "green", "indices": 10}
+    es.get_system_health.assert_awaited_once()

@@ -139,3 +139,42 @@ async def test_alert_group_tools() -> None:
 
     res_dismiss = await _tool_fn("dismiss_alert_group")(ctx, "g1")
     assert res_dismiss == {"group_id": "g1", "ok": True}
+
+
+@pytest.mark.asyncio
+async def test_escalate_group_to_case_and_get_alert_statistics() -> None:
+    agg = MagicMock()
+    agg.escalate_to_case = AsyncMock(return_value={"group_id": "g1", "case_id": "cases:42"})
+    cp = MagicMock()
+    ap = MagicMock()
+    ap.get_alert_statistics = AsyncMock(return_value={"total": 12, "by_severity": {"high": 4}})
+    ctx = _make_ctx(aggregator=agg, case_provider=cp, alert_provider=ap)
+
+    res_esc = await _tool_fn("escalate_group_to_case")(ctx, "g1", "")
+    assert res_esc == {"group_id": "g1", "case_id": "cases:42"}
+    assert agg.escalate_to_case.await_args.args[0] == "g1"
+    assert agg.escalate_to_case.await_args.args[1] is cp
+    assert agg.escalate_to_case.await_args.args[2]
+
+    res_stats = await _tool_fn("get_alert_statistics")(ctx, time_range="7d")
+    assert res_stats == {"total": 12, "by_severity": {"high": 4}}
+    ap.get_alert_statistics.assert_awaited_once_with(time_range="7d")
+
+
+@pytest.mark.asyncio
+async def test_bulk_update_alert_status_and_suppress_alert() -> None:
+    ap = MagicMock()
+    ap.bulk_update_alert_status = AsyncMock(return_value={"updated": 2, "failed": 0})
+    ap.suppress_alert = AsyncMock(return_value={"suppressed": True, "target": "rule-99"})
+    ctx = _make_ctx(alert_provider=ap)
+
+    res_bulk = await _tool_fn("bulk_update_alert_status")(ctx, ["a1", "a2"], "closed", comment="fp batch")
+    assert res_bulk == {"updated": 2, "failed": 0}
+    ap.bulk_update_alert_status.assert_awaited_once_with(["a1", "a2"], "closed", comment="fp batch")
+
+    res_sup = await _tool_fn("suppress_alert")(ctx, "rule-99", duration_minutes=120, reason="planned scan", author="")
+    assert res_sup == {"suppressed": True, "target": "rule-99"}
+    assert ap.suppress_alert.await_args.args == ("rule-99",)
+    assert ap.suppress_alert.await_args.kwargs["duration_minutes"] == 120
+    assert ap.suppress_alert.await_args.kwargs["reason"] == "planned scan"
+    assert ap.suppress_alert.await_args.kwargs["author"]

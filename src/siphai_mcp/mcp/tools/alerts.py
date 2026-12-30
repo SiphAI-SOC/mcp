@@ -512,3 +512,99 @@ def register_alerts(server: MCPServer) -> None:
             return {"group_id": group_id, "ok": ok}
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "dismiss_alert_group")
+
+    @server.tool(annotations=_CREATE_LOCAL)
+    async def escalate_group_to_case(
+        context: Context,
+        group_id: str,
+        author: str = "",
+    ) -> dict[str, Any]:
+        """Escalate an alert aggregation group into a new investigation case.
+
+        Args:
+            group_id: Aggregation group identifier to escalate.
+            author: Author attribution (defaults to ``MCP_AGENT_AUTHOR``).
+
+        Returns:
+            Escalation result dict including the created case metadata.
+        """
+        agg = get_aggregator(context)
+        cp = case_provider(context)
+        resolved_author = author.strip() or get_default_author()
+        try:
+            return await agg.escalate_to_case(group_id, cp, resolved_author)
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "escalate_group_to_case")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def get_alert_statistics(
+        context: Context,
+        time_range: str = "24h",
+    ) -> dict[str, Any]:
+        """Retrieve aggregated alert counts and statistics over a lookback window.
+
+        Args:
+            time_range: Relative lookback window (default: ``24h``).
+
+        Returns:
+            Dict with alert volume breakdowns by severity, status, and rule.
+        """
+        ap = alert_provider(context)
+        try:
+            return await ap.get_alert_statistics(time_range=time_range)
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_alert_statistics")
+
+    @server.tool(annotations=_WRITE_LOCAL)
+    async def bulk_update_alert_status(
+        context: Context,
+        alert_ids: list[str],
+        status: str,
+        comment: str | None = None,
+    ) -> dict[str, Any]:
+        """Update workflow status for multiple alerts in a single batch operation.
+
+        Args:
+            alert_ids: List of alert document IDs to update.
+            status: Target workflow status (e.g., ``open``, ``acknowledged``, ``closed``).
+            comment: Optional analyst note attached to the update.
+
+        Returns:
+            Dict summarizing updated and failed alert IDs.
+        """
+        ap = alert_provider(context)
+        try:
+            return await ap.bulk_update_alert_status(alert_ids, status, comment=comment)
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "bulk_update_alert_status")
+
+    @server.tool(annotations=_WRITE_LOCAL)
+    async def suppress_alert(
+        context: Context,
+        alert_id_or_rule: str,
+        duration_minutes: int = 60,
+        reason: str = "",
+        author: str = "",
+    ) -> dict[str, Any]:
+        """Temporarily suppress an alert or detection rule for a bounded duration.
+
+        Args:
+            alert_id_or_rule: Alert document ID or detection rule identifier.
+            duration_minutes: Suppression duration in minutes (default: 60).
+            reason: Evidence-backed justification for suppression.
+            author: Author attribution (defaults to ``MCP_AGENT_AUTHOR``).
+
+        Returns:
+            Dict confirming the suppression record and expiration details.
+        """
+        ap = alert_provider(context)
+        resolved_author = author.strip() or get_default_author()
+        try:
+            return await ap.suppress_alert(
+                alert_id_or_rule,
+                duration_minutes=duration_minutes,
+                reason=reason,
+                author=resolved_author,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "suppress_alert")
