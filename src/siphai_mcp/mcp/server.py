@@ -1,3 +1,4 @@
+import hmac
 import os
 import sys
 from collections.abc import AsyncIterator
@@ -22,10 +23,16 @@ from siphai_core.integrations.soc.providers import (
     ElasticDetectionProvider,
     ElasticIAMProvider,
     ElasticNetworkProvider,
+    UnconfiguredCloudProvider,
+    UnconfiguredCMDBProvider,
+    UnconfiguredEmailProvider,
 )
+from siphai_core.integrations.soc.reporting import ReportService
 from siphai_core.integrations.telegram.service import TelegramService
 from siphai_core.integrations.wazuh.service import WazuhEDRProvider
 
+from siphai_mcp.mcp.prompts import register_prompts
+from siphai_mcp.mcp.resources import register_resources
 from siphai_mcp.mcp.tools.alerts import register_alerts
 from siphai_mcp.mcp.tools.cloud import register_cloud
 from siphai_mcp.mcp.tools.cmdb import register_cmdb
@@ -77,6 +84,10 @@ async def lifespan(server: MCPServer) -> AsyncIterator[dict[str, Any]]:
     iam = ElasticIAMProvider(siem_logs=siem_logs)
     network = ElasticNetworkProvider(siem_logs=siem_logs, es_service=es)
     detection = ElasticDetectionProvider(es_service=es)
+    email = UnconfiguredEmailProvider()
+    cloud = UnconfiguredCloudProvider()
+    cmdb = UnconfiguredCMDBProvider()
+    reporting = ReportService()
 
     poller.start()
     try:
@@ -96,6 +107,10 @@ async def lifespan(server: MCPServer) -> AsyncIterator[dict[str, Any]]:
             "iam": iam,
             "network": network,
             "detection": detection,
+            "email": email,
+            "cloud": cloud,
+            "cmdb": cmdb,
+            "reporting": reporting,
         }
     finally:
         poller.stop()
@@ -127,14 +142,40 @@ def create_server() -> MCPServer:
     register_cmdb(server)
     register_detection(server)
     register_comms(server)
+    register_prompts(server)
+    register_resources(server)
     return server
 
 
 def run(server: MCPServer) -> None:
     transport = os.getenv("MCP_TRANSPORT", "stdio")
     if transport == "http":
+        host = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
         port = int(os.getenv("MCP_SERVER_PORT", "8000"))
-        server.run(transport="streamable-http", host="0.0.0.0", port=port)
+        auth_token = os.getenv("MCP_AUTH_TOKEN", "").strip()
+        log = structlog.get_logger()
+        if auth_token:
+            import uvicorn
+            from starlette.middleware.base import BaseHTTPMiddleware
+            from starlette.requests import Request
+            from starlette.responses import JSONResponse, Response
+
+            class _BearerAuthMiddleware(BaseHTTPMiddleware):
+                async def dispatch(self, request: Request, call_next: Any) -> Response:
+                    header = request.headers.get("authorization", "")
+                    expected = f"Bearer {auth_token}"
+                    if not hmac.compare_digest(header, expected):
+                        return JSONResponse({"error": "unauthorized"}, status_code=401)
+                    resp: Response = await call_next(request)
+                    return resp
+
+            app = server.streamable_http_app(host=host)
+            app.add_middleware(_BearerAuthMiddleware)
+            log.info("mcp.http.auth_enabled", host=host, port=port)
+            uvicorn.run(app, host=host, port=port)
+        else:
+            log.info("mcp.http.auth_disabled", host=host, port=port)
+            server.run(transport="streamable-http", host=host, port=port)
     else:
         server.run(transport="stdio")
 

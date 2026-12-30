@@ -2,13 +2,21 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
+from mcp.types import ToolAnnotations
 
 from siphai_mcp.mcp.handlers.errors import to_tool_error
 from siphai_mcp.mcp.tools.common import get_siem_logs
 
+_READ_LOCAL = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
+
 
 def register_logs(server: MCPServer) -> None:
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def query_siem_logs(
         context: Context,
         query: str,
@@ -17,6 +25,18 @@ def register_logs(server: MCPServer) -> None:
         fields: list[str] | None = None,
         limit: int = 100,
     ) -> dict[str, Any]:
+        """Run a KQL/Lucene query against Elasticsearch SIEM indices.
+
+        Args:
+            query: Search query string.
+            index_or_source: Index pattern to search (default: ``.alerts-*``).
+            time_range: Optional relative time range (e.g., ``1h``, ``24h``, ``7d``).
+            fields: Optional list of ECS fields to include.
+            limit: Maximum number of log events to return.
+
+        Returns:
+            Dict with total hits, count, and matching log documents.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.query_logs(
@@ -29,7 +49,7 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "query_siem_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def aggregate_siem_logs(
         context: Context,
         query: str,
@@ -39,6 +59,19 @@ def register_logs(server: MCPServer) -> None:
         time_range: str | None = None,
         limit: int = 50,
     ) -> dict[str, Any]:
+        """Aggregate SIEM logs grouped by an ECS field (top values, counts, cardinality).
+
+        Args:
+            query: Search query string.
+            group_by: ECS field name to bucket on (e.g., ``source.ip``).
+            index_or_source: Index pattern to aggregate (default: ``.alerts-*``).
+            metric: Aggregation metric (default: ``count``).
+            time_range: Optional relative lookback window.
+            limit: Maximum number of buckets to return.
+
+        Returns:
+            Dict with aggregation buckets and totals.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.aggregate_logs(
@@ -52,7 +85,7 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "aggregate_siem_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def get_entity_timeline(
         context: Context,
         entity_type: str,
@@ -62,6 +95,19 @@ def register_logs(server: MCPServer) -> None:
         indices: list[str] | None = None,
         limit: int = 200,
     ) -> dict[str, Any]:
+        """Build a chronological event timeline for a user, host, IP, domain, or hash.
+
+        Args:
+            entity_type: Entity type (``user``, ``host``, ``ip``, ``domain``, ``hash``).
+            entity_value: Value of the entity to trace.
+            start_time: Optional ISO-8601 start timestamp.
+            end_time: Optional ISO-8601 end timestamp.
+            indices: Optional list of index patterns to search.
+            limit: Maximum number of timeline events to return.
+
+        Returns:
+            Dict with ordered timeline events for the entity.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.get_entity_timeline(
@@ -75,7 +121,7 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "get_entity_timeline")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def search_authentication_logs(
         context: Context,
         username: str | None = None,
@@ -84,6 +130,18 @@ def register_logs(server: MCPServer) -> None:
         time_range: str | None = "24h",
         limit: int = 100,
     ) -> dict[str, Any]:
+        """Search authentication and logon events filtered by user, source IP, or outcome.
+
+        Args:
+            username: Optional username filter.
+            source_ip: Optional source IP filter.
+            status: Optional outcome filter (e.g., ``success``, ``failure``).
+            time_range: Relative lookback window (default: ``24h``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching authentication events.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.search_authentication_logs(
@@ -96,13 +154,23 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "search_authentication_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def search_dns_logs(
         context: Context,
         host_or_domain: str | None = None,
         time_range: str | None = "24h",
         limit: int = 100,
     ) -> dict[str, Any]:
+        """Search DNS query logs for a host or queried domain name.
+
+        Args:
+            host_or_domain: Optional hostname or DNS query domain filter.
+            time_range: Relative lookback window (default: ``24h``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching DNS log records.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.search_dns_logs(
@@ -113,7 +181,7 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "search_dns_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def search_proxy_web_logs(
         context: Context,
         user_or_ip: str | None = None,
@@ -121,6 +189,17 @@ def register_logs(server: MCPServer) -> None:
         time_range: str | None = "24h",
         limit: int = 100,
     ) -> dict[str, Any]:
+        """Search HTTP proxy and web access logs by user, IP, domain, or URL.
+
+        Args:
+            user_or_ip: Optional username or client IP filter.
+            domain_or_url: Optional destination domain or URL filter.
+            time_range: Relative lookback window (default: ``24h``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching proxy/web log records.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.search_proxy_web_logs(
@@ -132,7 +211,7 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "search_proxy_web_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def search_firewall_logs(
         context: Context,
         src_ip: str | None = None,
@@ -142,6 +221,19 @@ def register_logs(server: MCPServer) -> None:
         time_range: str | None = "24h",
         limit: int = 100,
     ) -> dict[str, Any]:
+        """Search firewall allow/deny logs by source/destination IP, port, or action.
+
+        Args:
+            src_ip: Optional source IP filter.
+            dst_ip: Optional destination IP filter.
+            port: Optional destination port filter.
+            action: Optional firewall action filter (e.g., ``allow``, ``deny``).
+            time_range: Relative lookback window (default: ``24h``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching firewall log records.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.search_firewall_logs(
@@ -155,15 +247,23 @@ def register_logs(server: MCPServer) -> None:
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "search_firewall_logs")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def get_siem_rule_definition(context: Context, rule_id: str) -> dict[str, Any]:
+        """Retrieve the detection rule query and metadata from Elasticsearch.
+
+        Args:
+            rule_id: Unique detection rule identifier.
+
+        Returns:
+            Dict containing the rule definition or an error payload.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.get_rule_definition(rule_id)
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "get_siem_rule_definition")
 
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def test_detection_rule(
         context: Context,
         rule_query: str,
@@ -171,6 +271,17 @@ def register_logs(server: MCPServer) -> None:
         index_or_source: str = "logs-*",
         limit: int = 50,
     ) -> dict[str, Any]:
+        """Dry-run a candidate detection rule query against historical SIEM logs.
+
+        Args:
+            rule_query: KQL/Lucene query expression to test.
+            time_range: Relative lookback window (default: ``24h``).
+            index_or_source: Target index pattern (default: ``logs-*``).
+            limit: Maximum sample hits to return.
+
+        Returns:
+            Dict with match count and sample matching events.
+        """
         siem = get_siem_logs(context)
         try:
             return await siem.test_detection_rule(
