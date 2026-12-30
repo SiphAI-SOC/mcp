@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -81,3 +82,48 @@ async def test_notify_channel_routes_to_slack_and_telegram() -> None:
     res_none = await fn(_make_ctx({"slack": None, "telegram": None}), "slack", "low", "info")
     assert res_none["error"] == "integration_not_configured"
     assert res_none["sent"] is False
+
+
+@pytest.mark.asyncio
+async def test_all_tools_have_descriptions_and_annotations() -> None:
+    server = create_server()
+    tools = await server.list_tools()
+    assert len(tools) >= 90
+    missing_desc = [t.name for t in tools if not (t.description or "").strip()]
+    missing_ann = [t.name for t in tools if t.annotations is None]
+    assert missing_desc == [], f"tools missing description: {missing_desc}"
+    assert missing_ann == [], f"tools missing annotations: {missing_ann}"
+
+
+def test_zero_not_implemented_calls_in_tool_modules() -> None:
+    tools_dir = Path(__file__).resolve().parents[2] / "src" / "siphai_mcp" / "mcp" / "tools"
+    offenders: list[str] = []
+    for path in sorted(tools_dir.glob("*.py")):
+        if path.name == "common.py":
+            continue
+        if "not_implemented(" in path.read_text(encoding="utf-8"):
+            offenders.append(path.name)
+    assert offenders == [], f"leftover not_implemented() calls in: {offenders}"
+
+
+@pytest.mark.asyncio
+async def test_prompts_and_resources_registered() -> None:
+    server = create_server()
+    prompts = await server.list_prompts()
+    prompt_names = {p.name for p in prompts}
+    assert prompt_names == {
+        "triage_alert",
+        "investigate_phishing",
+        "request_containment_approval",
+        "write_incident_report",
+        "shift_handoff",
+    }
+
+    resources = await server.list_resources()
+    resource_uris = {str(r.uri) for r in resources}
+    assert resource_uris == {
+        "siphai://reference/ecs-fields",
+        "siphai://reference/status-enums",
+        "siphai://reference/triage-matrix",
+        "siphai://reference/hitl-policy",
+    }
