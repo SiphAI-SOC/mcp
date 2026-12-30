@@ -156,3 +156,28 @@ async def test_all_log_tools_delegate_to_siem_log_service() -> None:
         index="logs-*",
         limit=10,
     )
+
+
+@pytest.mark.asyncio
+async def test_context_and_investigation_log_tools() -> None:
+    siem = MagicMock()
+    for method in (
+        "search_ioc_history",
+        "get_host_events",
+        "get_user_activity",
+        "get_alert_event_chain",
+    ):
+        setattr(siem, method, AsyncMock(return_value={"ok": True}))
+    ctx = _make_ctx(siem)
+
+    await _tool_fn("get_ioc_history")(ctx, ioc_value="1.2.3.4", time_range="14d", limit=25)
+    siem.search_ioc_history.assert_awaited_once_with(ioc_value="1.2.3.4", time_range="14d", limit=25)
+
+    await _tool_fn("get_host_events")(ctx, host_id="web-01", time_range="3d", limit=40)
+    siem.get_host_events.assert_awaited_once_with(host_id="web-01", time_range="3d", limit=40)
+
+    await _tool_fn("get_user_activity")(ctx, user_name="alice", time_range="7d", limit=50)
+    siem.get_user_activity.assert_awaited_once_with(user_name="alice", time_range="7d", limit=50)
+
+    await _tool_fn("get_alert_event_chain")(ctx, alert_id="alert-42", window_minutes=15, limit=60)
+    siem.get_alert_event_chain.assert_awaited_once_with(alert_id="alert-42", window_minutes=15, limit=60)

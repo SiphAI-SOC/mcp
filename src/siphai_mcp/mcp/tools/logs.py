@@ -292,3 +292,111 @@ def register_logs(server: MCPServer) -> None:
             )
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "test_detection_rule")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def get_ioc_history(
+        context: Context,
+        ioc_value: str,
+        time_range: str = "30d",
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Search historical SIEM events and alerts mentioning an IOC value.
+
+        Args:
+            ioc_value: IP address, domain, URL, or file hash to look up.
+            time_range: Relative lookback window (default: ``30d``).
+            limit: Maximum number of matching events to return.
+
+        Returns:
+            Dict with historical IOC sightings and counts.
+        """
+        siem = get_siem_logs(context)
+        try:
+            return await siem.search_ioc_history(
+                ioc_value=ioc_value,
+                time_range=time_range,
+                limit=limit,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_ioc_history")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def get_host_events(
+        context: Context,
+        host_id: str,
+        time_range: str = "7d",
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Retrieve recent SIEM events associated with a specific host.
+
+        Args:
+            host_id: Hostname or host identifier.
+            time_range: Relative lookback window (default: ``7d``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching host events.
+        """
+        siem = get_siem_logs(context)
+        try:
+            return await siem.get_host_events(
+                host_id=host_id,
+                time_range=time_range,
+                limit=limit,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_host_events")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def get_user_activity(
+        context: Context,
+        user_name: str,
+        time_range: str = "7d",
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Retrieve recent SIEM activity events for a specific username.
+
+        Args:
+            user_name: Username to investigate.
+            time_range: Relative lookback window (default: ``7d``).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with matching user activity events.
+        """
+        siem = get_siem_logs(context)
+        try:
+            return await siem.get_user_activity(
+                user_name=user_name,
+                time_range=time_range,
+                limit=limit,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_user_activity")
+
+    @server.tool(annotations=_READ_LOCAL)
+    async def get_alert_event_chain(
+        context: Context,
+        alert_id: str,
+        window_minutes: int = 30,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Reconstruct surrounding SIEM events forming the chain around an alert.
+
+        Args:
+            alert_id: Alert document ID to anchor the event chain.
+            window_minutes: Time window in minutes around the alert (default: 30).
+            limit: Maximum number of events to return.
+
+        Returns:
+            Dict with chronologically ordered events surrounding the alert.
+        """
+        siem = get_siem_logs(context)
+        try:
+            return await siem.get_alert_event_chain(
+                alert_id=alert_id,
+                window_minutes=window_minutes,
+                limit=limit,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_alert_event_chain")
