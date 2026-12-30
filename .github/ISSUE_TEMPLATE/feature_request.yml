@@ -1,0 +1,43 @@
+name: Feature Request
+description: Propose a new MCP tool, skill, prompt, or enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Clear and concise description of the requested feature.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: SOC Use Case / Motivation
+      description: What SOC analyst workflow does this enable?
+    validations:
+      required: true
+  - type: textarea
+    id: interface
+    attributes:
+      label: Proposed MCP Interface
+      description: Tool name(s), parameters, return shape, prompt, resource, or skill definition.
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security / HITL Considerations
+      description: Read-only vs. destructive, required approval/dry-run, attribution, and query bounds.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete checklist defining when this issue is done.
+      placeholder: |
+        - [ ] Delegates domain logic to `siphai_core`
+        - [ ] Docstring, parameter descriptions, and `ToolAnnotations` added
+        - [ ] Unit tests, `ruff`, and `mypy` pass
+    validations:
+      required: true
