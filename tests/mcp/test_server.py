@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
+from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from siphai_mcp import __version__
@@ -184,7 +185,7 @@ def test_build_transport_security_parses_csv_env(monkeypatch: pytest.MonkeyPatch
 
 @pytest.mark.asyncio
 async def test_streamable_http_app_enforces_host_and_origin_validation() -> None:
-    server = create_server()
+    server = MCPServer(name="test-transport-security")
     app = server.streamable_http_app(
         host="0.0.0.0",
         transport_security=TransportSecuritySettings(
