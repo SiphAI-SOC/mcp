@@ -3,10 +3,18 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
+from mcp.types import ToolAnnotations
 from siphai_core.integrations.elasticsearch.service import ElasticsearchService
 
 from siphai_mcp.mcp.handlers.errors import to_tool_error
 from siphai_mcp.mcp.tools.common import get_es
+
+_READ_LOCAL = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
+)
 
 
 async def _health_payload(es: ElasticsearchService) -> dict[str, Any]:
@@ -29,8 +37,13 @@ async def _health_payload(es: ElasticsearchService) -> dict[str, Any]:
 
 
 def register_health_check(server: MCPServer) -> None:
-    @server.tool()
+    @server.tool(annotations=_READ_LOCAL)
     async def health_check(context: Context) -> dict[str, Any]:
+        """Check Elasticsearch cluster connectivity, health status, node count, and version.
+
+        Returns:
+            Dict with ``status``, ``number_of_nodes``, ``version``, and UTC ``timestamp``.
+        """
         es = get_es(context)
         try:
             return await _health_payload(es)
