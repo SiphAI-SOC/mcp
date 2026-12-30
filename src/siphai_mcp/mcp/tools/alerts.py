@@ -2,11 +2,13 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
+from siphai_core.core.models.schemas import AggregationGroupStatus, AggregationStrategy
 
 from siphai_mcp.mcp.handlers.errors import to_tool_error
 from siphai_mcp.mcp.tools.common import (
     alert_provider,
     case_provider,
+    get_aggregator,
     get_default_author,
     get_siem_logs,
 )
@@ -196,3 +198,124 @@ def register_alerts(server: MCPServer) -> None:
             return {"alert_id": alert_id, "disposition": disposition, "status": status, "ok": ok}
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "close_alert")
+
+    @server.tool()
+    async def add_alert_tags(
+        context: Context,
+        alert_id: str,
+        tags: list[str],
+    ) -> dict[str, Any]:
+        ap = alert_provider(context)
+        try:
+            ok = await ap.add_alert_tags(alert_id, tags)
+            return {"alert_id": alert_id, "tags": tags, "ok": ok}
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "add_alert_tags")
+
+    @server.tool()
+    async def update_alert_status(
+        context: Context,
+        alert_id: str,
+        status: str,
+        comment: str | None = None,
+    ) -> dict[str, Any]:
+        ap = alert_provider(context)
+        try:
+            ok = await ap.update_alert_status(alert_id, status, comment=comment)
+            return {"alert_id": alert_id, "status": status, "ok": ok}
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "update_alert_status")
+
+    @server.tool()
+    async def list_cases(
+        context: Context,
+        status: int | None = None,
+        severity: int | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict[str, Any]:
+        cp = case_provider(context)
+        try:
+            return await cp.list_cases(
+                status=status,
+                severity=severity,
+                page=page,
+                page_size=page_size,
+            )
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "list_cases")
+
+    @server.tool()
+    async def list_case_comments(
+        context: Context,
+        case_id: str,
+        page: int = 1,
+        page_size: int = 50,
+    ) -> dict[str, Any]:
+        cp = case_provider(context)
+        try:
+            comments = await cp.list_comments(case_id, page=page, page_size=page_size)
+            return {
+                "case_id": case_id,
+                "comments": comments,
+                "count": len(comments),
+                "page": page,
+                "page_size": page_size,
+            }
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "list_case_comments")
+
+    @server.tool()
+    async def list_alert_groups(
+        context: Context,
+        status: str | None = None,
+        strategy: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict[str, Any]:
+        agg = get_aggregator(context)
+        try:
+            status_enum = AggregationGroupStatus(status.strip().lower()) if status else None
+            strategy_enum = AggregationStrategy(strategy.strip().lower()) if strategy else None
+        except ValueError as e:
+            return {"source": "list_alert_groups", "error": str(e)}
+        try:
+            res = await agg.list_groups(
+                status=status_enum,
+                strategy=strategy_enum,
+                page=page,
+                page_size=page_size,
+            )
+            groups = [
+                g.model_dump(mode="json") if hasattr(g, "model_dump") else g
+                for g in res.get("groups", [])
+            ]
+            return {
+                "groups": groups,
+                "total": res.get("total", len(groups)),
+                "page": res.get("page", page),
+                "page_size": res.get("page_size", page_size),
+            }
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "list_alert_groups")
+
+    @server.tool()
+    async def get_alert_group(context: Context, group_id: str) -> dict[str, Any]:
+        agg = get_aggregator(context)
+        try:
+            group = await agg.get_group(group_id)
+            if group is None:
+                return {"source": "get_alert_group", "error": "not_found", "group_id": group_id}
+            data = group.model_dump(mode="json") if hasattr(group, "model_dump") else group
+            return {"group": data}
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "get_alert_group")
+
+    @server.tool()
+    async def dismiss_alert_group(context: Context, group_id: str) -> dict[str, Any]:
+        agg = get_aggregator(context)
+        try:
+            ok = await agg.dismiss_group(group_id)
+            return {"group_id": group_id, "ok": ok}
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "dismiss_alert_group")

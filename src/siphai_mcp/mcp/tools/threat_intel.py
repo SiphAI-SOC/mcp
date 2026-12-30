@@ -41,6 +41,18 @@ def register_threat_intel(server: MCPServer) -> None:
             return to_tool_error(e, "enrich_file_hash")
 
     @server.tool()
+    async def batch_enrich_iocs(
+        context: Context,
+        iocs: list[dict[str, str]],
+    ) -> dict[str, Any]:
+        svc = get_enrichment(context)
+        try:
+            results = await svc.batch_enrich(iocs)
+            return {"count": len(results), "results": results}
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "batch_enrich_iocs")
+
+    @server.tool()
     async def enrich_email_sender(context: Context, email_address: str) -> dict[str, Any]:
         return not_implemented("enrich_email_sender")
 
