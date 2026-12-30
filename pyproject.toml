@@ -42,6 +42,9 @@ dev = [
     "mypy>=1.10",
 ]
 
+[project.scripts]
+siphai-mcp = "siphai_mcp.mcp.server:main"
+
 [project.urls]
 Homepage = "https://github.com/SiphAI-SOC/mcp"
 Repository = "https://github.com/SiphAI-SOC/mcp"

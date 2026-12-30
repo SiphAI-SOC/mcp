@@ -1,7 +1,8 @@
+import argparse
 import hmac
 import os
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
@@ -181,5 +182,42 @@ def run(server: MCPServer) -> None:
         server.run(transport="stdio")
 
 
-if __name__ == "__main__":
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="siphai-mcp",
+        description="SiphAI MCP Server — exposes siphai-core over the Model Context Protocol",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"siphai-mcp {_VERSION}",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "http"),
+        default=None,
+        help="Transport mode (overrides MCP_TRANSPORT)",
+    )
+    parser.add_argument(
+        "--host",
+        default=None,
+        help="Bind host for HTTP transport (overrides MCP_SERVER_HOST)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Listen port for HTTP transport (overrides MCP_SERVER_PORT)",
+    )
+    args = parser.parse_args(argv)
+    if args.transport is not None:
+        os.environ["MCP_TRANSPORT"] = args.transport
+    if args.host is not None:
+        os.environ["MCP_SERVER_HOST"] = args.host
+    if args.port is not None:
+        os.environ["MCP_SERVER_PORT"] = str(args.port)
     run(create_server())
+
+
+if __name__ == "__main__":
+    main()
