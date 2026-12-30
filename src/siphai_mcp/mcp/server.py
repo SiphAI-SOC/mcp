@@ -31,6 +31,8 @@ from siphai_core.integrations.soc.reporting import ReportService
 from siphai_core.integrations.telegram.service import TelegramService
 from siphai_core.integrations.wazuh.service import WazuhEDRProvider
 
+from siphai_mcp.mcp.prompts import register_prompts
+from siphai_mcp.mcp.resources import register_resources
 from siphai_mcp.mcp.tools.alerts import register_alerts
 from siphai_mcp.mcp.tools.cloud import register_cloud
 from siphai_mcp.mcp.tools.cmdb import register_cmdb
@@ -140,6 +142,8 @@ def create_server() -> MCPServer:
     register_cmdb(server)
     register_detection(server)
     register_comms(server)
+    register_prompts(server)
+    register_resources(server)
     return server
 
 
