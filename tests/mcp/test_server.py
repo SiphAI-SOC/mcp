@@ -2,11 +2,13 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
+from mcp.server.transport_security import TransportSecuritySettings
 
 from siphai_mcp import __version__
 from siphai_mcp.mcp.handlers.errors import to_tool_error
-from siphai_mcp.mcp.server import create_server, main
+from siphai_mcp.mcp.server import _build_transport_security, create_server, main
 
 
 def _make_ctx(lifespan_context: dict[str, Any]) -> MagicMock:
@@ -158,3 +160,52 @@ def test_main_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert "--host" in captured.out
     assert "--port" in captured.out
     assert "--version" in captured.out
+
+
+def test_build_transport_security_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("MCP_ALLOWED_ORIGINS", raising=False)
+    assert _build_transport_security() is None
+
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", " , ")
+    monkeypatch.setenv("MCP_ALLOWED_ORIGINS", "")
+    assert _build_transport_security() is None
+
+
+def test_build_transport_security_parses_csv_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "mcp.example.com, 127.0.0.1:* , ")
+    monkeypatch.setenv("MCP_ALLOWED_ORIGINS", "https://mcp.example.com, https://app.example.com")
+    settings = _build_transport_security()
+    assert settings is not None
+    assert settings.enable_dns_rebinding_protection is True
+    assert settings.allowed_hosts == ["mcp.example.com", "127.0.0.1:*"]
+    assert settings.allowed_origins == ["https://mcp.example.com", "https://app.example.com"]
+
+
+@pytest.mark.asyncio
+async def test_streamable_http_app_enforces_host_and_origin_validation() -> None:
+    server = create_server()
+    app = server.streamable_http_app(
+        host="0.0.0.0",
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["mcp.example.com", "127.0.0.1:*"],
+            allowed_origins=["https://mcp.example.com"],
+        ),
+    )
+    async with (
+        server._lowlevel_server._session_manager.run(),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+        ) as client,
+    ):
+        bad_host = await client.post("/mcp", headers={"host": "evil.example.com"}, json={})
+        assert bad_host.status_code == 421
+
+        bad_origin = await client.post(
+            "/mcp",
+            headers={"host": "mcp.example.com", "origin": "https://evil.example.com"},
+            json={},
+        )
+        assert bad_origin.status_code == 403

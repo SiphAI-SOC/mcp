@@ -37,6 +37,8 @@ Key MCP environment variables:
 | `MCP_SERVER_HOST` | `127.0.0.1` | Bind host for HTTP transport (`0.0.0.0` in Docker). |
 | `MCP_SERVER_PORT` | `8000` | Listen port for HTTP transport. |
 | `MCP_AUTH_TOKEN` | _(empty)_ | Optional Bearer token for HTTP requests. |
+| `MCP_ALLOWED_HOSTS` | _(empty)_ | Comma-separated allowed `Host` header values for HTTP transport (enables DNS rebinding protection; use `host:*` for wildcard numeric ports). |
+| `MCP_ALLOWED_ORIGINS` | _(empty)_ | Comma-separated allowed `Origin` header values for HTTP transport (enables DNS rebinding protection). |
 | `MCP_APPROVAL_TOKEN` | _(empty)_ | Optional HITL approval token for destructive actions. |
 | `MCP_AGENT_AUTHOR` | `siphai-agent` | Default author attribution for cases and comments. |
 

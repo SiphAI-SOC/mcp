@@ -10,6 +10,7 @@ from typing import Any
 
 import structlog
 from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from siphai_core.core.config.settings import get_settings
 from siphai_core.core.interfaces.alert_provider import ElasticsearchAlertProvider
 from siphai_core.core.interfaces.case_provider import ElasticsearchCaseProvider
@@ -149,12 +150,30 @@ def create_server() -> MCPServer:
     return server
 
 
+def _parse_csv_env(name: str) -> list[str]:
+    raw = os.getenv(name, "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def _build_transport_security() -> TransportSecuritySettings | None:
+    allowed_hosts = _parse_csv_env("MCP_ALLOWED_HOSTS")
+    allowed_origins = _parse_csv_env("MCP_ALLOWED_ORIGINS")
+    if not allowed_hosts and not allowed_origins:
+        return None
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+        allowed_origins=allowed_origins,
+    )
+
+
 def run(server: MCPServer) -> None:
     transport = os.getenv("MCP_TRANSPORT", "stdio")
     if transport == "http":
         host = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
         port = int(os.getenv("MCP_SERVER_PORT", "8000"))
         auth_token = os.getenv("MCP_AUTH_TOKEN", "").strip()
+        transport_security = _build_transport_security()
         log = structlog.get_logger()
         if auth_token:
             import uvicorn
@@ -171,13 +190,18 @@ def run(server: MCPServer) -> None:
                     resp: Response = await call_next(request)
                     return resp
 
-            app = server.streamable_http_app(host=host)
+            app = server.streamable_http_app(host=host, transport_security=transport_security)
             app.add_middleware(_BearerAuthMiddleware)
             log.info("mcp.http.auth_enabled", host=host, port=port)
             uvicorn.run(app, host=host, port=port)
         else:
             log.info("mcp.http.auth_disabled", host=host, port=port)
-            server.run(transport="streamable-http", host=host, port=port)
+            server.run(
+                transport="streamable-http",
+                host=host,
+                port=port,
+                transport_security=transport_security,
+            )
     else:
         server.run(transport="stdio")
 
