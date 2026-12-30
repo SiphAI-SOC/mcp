@@ -3,9 +3,17 @@ from typing import Any
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 from mcp.types import ToolAnnotations
+from siphai_core.integrations.external.enrichment import extract_alert_iocs
 
 from siphai_mcp.mcp.handlers.errors import to_tool_error
-from siphai_mcp.mcp.tools.common import get_enrichment, get_ti_extras
+from siphai_mcp.mcp.tools.common import alert_provider, get_enrichment, get_ti_extras
+
+_VERDICT_RANK = {
+    "unknown": 0,
+    "benign": 1,
+    "suspicious": 2,
+    "malicious": 3,
+}
 
 _READ_OPEN = ToolAnnotations(
     read_only_hint=True,
@@ -111,6 +119,55 @@ def register_threat_intel(server: MCPServer) -> None:
             return {"count": len(results), "results": results}
         except Exception as e:  # noqa: BLE001
             return to_tool_error(e, "batch_enrich_iocs")
+
+    @server.tool(annotations=_READ_OPEN)
+    async def enrich_alert(context: Context, alert_id: str) -> dict[str, Any]:
+        """Fetch an alert, extract its IOCs, enrich them, and compute an overall verdict.
+
+        Args:
+            alert_id: Unique Elasticsearch alert document ID.
+
+        Returns:
+            Dict with ``alert_id``, ``alert_summary``, ``iocs``, ``enrichments``,
+            ``risk_score``, and ``verdict``, or ``not_found`` error.
+        """
+        ap = alert_provider(context)
+        svc = get_enrichment(context)
+        try:
+            alert = await ap.get_alert_by_id(alert_id)
+            if alert is None:
+                return {"source": "enrich_alert", "error": "not_found", "alert_id": alert_id}
+            iocs = extract_alert_iocs(alert)
+            results = await svc.batch_enrich(iocs) if iocs else []
+
+            overall_verdict = "unknown"
+            max_risk: float | None = None
+            for res in results:
+                verdict = str(res.get("verdict") or "unknown").lower()
+                if _VERDICT_RANK.get(verdict, 0) > _VERDICT_RANK.get(overall_verdict, 0):
+                    overall_verdict = verdict
+                risk = res.get("risk_score")
+                if isinstance(risk, (int, float)) and not isinstance(risk, bool):
+                    risk_val = float(risk)
+                    if max_risk is None or risk_val > max_risk:
+                        max_risk = risk_val
+
+            alert_summary: dict[str, Any] = {
+                "rule_name": alert.get("kibana.alert.rule.name") or alert.get("rule_name"),
+                "severity": alert.get("kibana.alert.severity") or alert.get("severity"),
+                "status": alert.get("kibana.alert.workflow_status") or alert.get("status"),
+                "timestamp": alert.get("@timestamp") or alert.get("timestamp"),
+            }
+            return {
+                "alert_id": alert_id,
+                "alert_summary": alert_summary,
+                "iocs": iocs,
+                "enrichments": results,
+                "risk_score": max_risk,
+                "verdict": overall_verdict,
+            }
+        except Exception as e:  # noqa: BLE001
+            return to_tool_error(e, "enrich_alert")
 
     @server.tool(annotations=_READ_OPEN)
     async def enrich_email_sender(
