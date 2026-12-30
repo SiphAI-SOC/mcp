@@ -1790,8 +1790,8 @@ wheels = [
 
 [[package]]
 name = "siphai-core"
-version = "0.1.0"
-source = { editable = "../core" }
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiolimiter" },
     { name = "elasticsearch", extra = ["async"] },
@@ -1804,40 +1804,14 @@ dependencies = [
     { name = "structlog" },
     { name = "tenacity" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiolimiter", specifier = ">=1.1" },
-    { name = "elasticsearch", extras = ["async"], specifier = ">=8.0,<9.0" },
-    { name = "httpx", specifier = ">=0.25" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.7" },
-    { name = "pydantic", specifier = ">=2.0" },
-    { name = "pydantic-settings", specifier = ">=2.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
-    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
-    { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "python-telegram-bot", specifier = ">=21.0" },
-    { name = "redis", specifier = ">=5.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4" },
-    { name = "structlog", specifier = ">=24.0" },
-    { name = "tenacity", specifier = ">=8.2" },
-]
-provides-extras = ["dev"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy", specifier = ">=1.10" },
-    { name = "pytest", specifier = ">=8.0" },
-    { name = "pytest-asyncio", specifier = ">=0.23" },
-    { name = "pytest-cov", specifier = ">=5.0" },
-    { name = "ruff", specifier = ">=0.4" },
+sdist = { url = "https://files.pythonhosted.org/packages/a8/ee/e79ccc056224694c211f60dda131cb0525ca5ba9cf768e517b99f33230d6/siphai_core-0.2.0.tar.gz", hash = "sha256:810858cc649bb379f464863e4cec64dafbdeec9e7b62da16e15091986a375866", size = 265681, upload-time = "2026-12-30T12:47:04.74Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6b/0b/ffa454c3fd792b2bbcfbd9af6c8f8da2d96cd49a05da88ee363171041101/siphai_core-0.2.0-py3-none-any.whl", hash = "sha256:51c9424135542cd1640e161d598d4de91c039cc5bec953ae65d9307bba66606e", size = 71893, upload-time = "2026-12-30T12:47:03.44Z" },
 ]
 
 [[package]]
 name = "siphai-mcp"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
@@ -1868,7 +1842,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4" },
-    { name = "siphai-core", editable = "../core" },
+    { name = "siphai-core", specifier = ">=0.2.0" },
     { name = "structlog", specifier = ">=24.0" },
 ]
 provides-extras = ["dev"]

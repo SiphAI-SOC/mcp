@@ -31,6 +31,7 @@ from siphai_core.integrations.soc.reporting import ReportService
 from siphai_core.integrations.telegram.service import TelegramService
 from siphai_core.integrations.wazuh.service import WazuhEDRProvider
 
+from siphai_mcp import __version__
 from siphai_mcp.mcp.prompts import register_prompts
 from siphai_mcp.mcp.resources import register_resources
 from siphai_mcp.mcp.tools.alerts import register_alerts
@@ -49,7 +50,7 @@ from siphai_mcp.mcp.tools.threat_intel import register_threat_intel
 try:
     _VERSION = pkg_version("siphai-mcp")
 except PackageNotFoundError:
-    _VERSION = "0.1.0"
+    _VERSION = __version__
 
 
 @asynccontextmanager

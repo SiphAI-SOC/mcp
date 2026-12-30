@@ -1,0 +1,117 @@
+name: CI & Publish to PyPI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Type check with mypy
+        run: uv run mypy src/
+
+      - name: Run unit tests
+        run: uv run pytest tests/ -v
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.11"
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          python3 -c '
+          import ast, os, sys, tomllib
+          tag = os.environ["TAG_NAME"].removeprefix("v")
+          with open("pyproject.toml", "rb") as f:
+              pyproject_version = tomllib.load(f)["project"]["version"]
+          init_version = None
+          with open("src/siphai_mcp/__init__.py", "r", encoding="utf-8") as f:
+              tree = ast.parse(f.read())
+          for node in tree.body:
+              if isinstance(node, ast.Assign):
+                  for target in node.targets:
+                      if isinstance(target, ast.Name) and target.id == "__version__":
+                          init_version = ast.literal_eval(node.value)
+          if tag != pyproject_version or tag != init_version:
+              print(
+                  f"Version mismatch: tag={tag}, pyproject.toml={pyproject_version}, __init__.py={init_version}",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          print(f"Version check passed: {tag}")
+          '
+
+      - name: Build package distributions
+        run: uv build
+
+      - name: Validate distribution metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Smoke-test built wheel import
+        run: uv run --isolated --no-project --with dist/*.whl python -c "import siphai_mcp; print(siphai_mcp.__version__)"
+
+      - name: Upload package distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+      url: https://pypi.org/p/siphai-mcp
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download package distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
