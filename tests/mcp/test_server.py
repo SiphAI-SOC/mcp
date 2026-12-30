@@ -4,8 +4,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from siphai_mcp import __version__
 from siphai_mcp.mcp.handlers.errors import to_tool_error
-from siphai_mcp.mcp.server import create_server
+from siphai_mcp.mcp.server import create_server, main
 
 
 def _make_ctx(lifespan_context: dict[str, Any]) -> MagicMock:
@@ -137,3 +138,23 @@ async def test_prompts_and_resources_registered() -> None:
         "siphai://reference/triage-matrix",
         "siphai://reference/hitl-policy",
     }
+
+
+def test_main_version(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--version"])
+    assert exc_info.value.code == 0
+    captured = capsys.readouterr()
+    assert f"siphai-mcp {__version__}" in captured.out
+
+
+def test_main_help(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--help"])
+    assert exc_info.value.code == 0
+    captured = capsys.readouterr()
+    assert "usage: siphai-mcp" in captured.out
+    assert "--transport" in captured.out
+    assert "--host" in captured.out
+    assert "--port" in captured.out
+    assert "--version" in captured.out

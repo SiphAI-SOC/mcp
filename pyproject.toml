@@ -3,6 +3,7 @@ name = "siphai-mcp"
 version = "0.2.0"
 description = "SiphAI MCP Server — exposes siphai-core over the Model Context Protocol"
 readme = "README.md"
+license = "GPL-3.0-only"
 requires-python = ">=3.11"
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -40,6 +41,9 @@ dev = [
     "ruff>=0.4",
     "mypy>=1.10",
 ]
+
+[project.scripts]
+siphai-mcp = "siphai_mcp.mcp.server:main"
 
 [project.urls]
 Homepage = "https://github.com/SiphAI-SOC/mcp"
